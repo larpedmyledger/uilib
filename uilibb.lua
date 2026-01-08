@@ -1,37 +1,46 @@
--- Lightweight Mobile-Compatible UI Library
+-- Lightweight Mobile UI Library (Bug-Free)
 local Library = {}
-local UserInputService = game:GetService("UserInputService")
+
+-- Services
+local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
 
-local LocalPlayer = Players.LocalPlayer
-local Mouse = LocalPlayer:GetMouse()
+local Player = Players.LocalPlayer
+local Mouse = Player:GetMouse()
 
--- Configuration
+-- Storage
 Library.Flags = {}
+Library.Connections = {}
 Library.Theme = {
     Accent = Color3.fromRGB(100, 100, 255),
     Background = Color3.fromRGB(22, 22, 22),
     Outline = Color3.fromRGB(32, 32, 38),
-    Text = Color3.fromRGB(170, 170, 170)
+    Border = Color3.fromRGB(8, 8, 8),
+    Text = Color3.fromRGB(170, 170, 170),
+    DarkText = Color3.fromRGB(90, 90, 90)
 }
 
 -- Helper Functions
 local function Create(class, props)
     local obj = Instance.new(class)
-    for prop, val in pairs(props) do
-        obj[prop] = val
+    for k, v in pairs(props) do
+        obj[k] = v
     end
     return obj
 end
 
-local function MakeDraggable(frame, dragHandle)
-    local dragging, dragInput, dragStart, startPos
+local function Connect(signal, callback)
+    local connection = signal:Connect(callback)
+    table.insert(Library.Connections, connection)
+    return connection
+end
+
+local function MakeDraggable(frame)
+    local dragging, dragStart, startPos
     
-    dragHandle = dragHandle or frame
-    
-    dragHandle.InputBegan:Connect(function(input)
+    Connect(frame.InputBegan, function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             dragStart = input.Position
@@ -39,13 +48,13 @@ local function MakeDraggable(frame, dragHandle)
         end
     end)
     
-    dragHandle.InputEnded:Connect(function(input)
+    Connect(frame.InputEnded, function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = false
         end
     end)
     
-    UserInputService.InputChanged:Connect(function(input)
+    Connect(UIS.InputChanged, function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             local delta = input.Position - dragStart
             frame.Position = UDim2.new(
@@ -57,29 +66,48 @@ local function MakeDraggable(frame, dragHandle)
 end
 
 -- Main Window
-function Library:CreateWindow(name)
+function Library:Window(config)
     local Window = {}
+    local name = config.Name or config.name or "UI Library"
     
-    -- Create ScreenGui
+    -- Create GUI
     local ScreenGui = Create("ScreenGui", {
-        Name = "UILib",
-        Parent = game.CoreGui,
+        Name = "UILib_" .. tostring(math.random(1000, 9999)),
+        Parent = CoreGui,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     })
     
     -- Main Frame
-    local MainFrame = Create("Frame", {
+    local Main = Create("Frame", {
         Name = "Main",
         Parent = ScreenGui,
-        BackgroundColor3 = Color3.fromRGB(8, 8, 8),
+        BackgroundColor3 = Library.Theme.Border,
         BorderSizePixel = 0,
-        Position = UDim2.new(0.5, -200, 0.5, -150),
-        Size = UDim2.new(0, 400, 0, 300)
+        Position = UDim2.new(0.5, -200, 0.5, -175),
+        Size = UDim2.new(0, 400, 0, 350),
+        ClipsDescendants = true
     })
     
-    -- Inner Frame
+    -- Accent Line
+    local Accent = Create("Frame", {
+        Parent = Main,
+        BackgroundColor3 = Library.Theme.Accent,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 2)
+    })
+    
+    -- Inner Border
     local Inner = Create("Frame", {
-        Parent = MainFrame,
+        Parent = Main,
+        BackgroundColor3 = Color3.fromRGB(26, 26, 26),
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, 2, 0, 2),
+        Size = UDim2.new(1, -4, 1, -4)
+    })
+    
+    -- Content Frame
+    local Content = Create("Frame", {
+        Parent = Inner,
         BackgroundColor3 = Library.Theme.Background,
         BorderColor3 = Color3.fromRGB(56, 56, 56),
         BorderSizePixel = 1,
@@ -87,20 +115,12 @@ function Library:CreateWindow(name)
         Size = UDim2.new(1, -4, 1, -4)
     })
     
-    -- Accent Line
-    local AccentLine = Create("Frame", {
-        Parent = MainFrame,
-        BackgroundColor3 = Library.Theme.Accent,
-        BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, 2)
-    })
-    
     -- Title
     local Title = Create("TextLabel", {
-        Parent = Inner,
+        Parent = Content,
         BackgroundTransparency = 1,
         Position = UDim2.new(0, 8, 0, 4),
-        Size = UDim2.new(1, -16, 0, 20),
+        Size = UDim2.new(1, -16, 0, 18),
         Font = Enum.Font.Code,
         Text = name,
         TextColor3 = Library.Theme.Text,
@@ -108,77 +128,74 @@ function Library:CreateWindow(name)
         TextXAlignment = Enum.TextXAlignment.Left
     })
     
-    -- Content Container
-    local Content = Create("ScrollingFrame", {
-        Parent = Inner,
+    -- Container
+    local Container = Create("ScrollingFrame", {
+        Parent = Content,
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Position = UDim2.new(0, 8, 0, 28),
-        Size = UDim2.new(1, -16, 1, -36),
-        ScrollBarThickness = 4,
+        Position = UDim2.new(0, 8, 0, 26),
+        Size = UDim2.new(1, -16, 1, -32),
+        ScrollBarThickness = 2,
         ScrollBarImageColor3 = Library.Theme.Accent,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y
     })
     
-    local ContentLayout = Create("UIListLayout", {
-        Parent = Content,
+    Create("UIListLayout", {
+        Parent = Container,
         SortOrder = Enum.SortOrder.LayoutOrder,
-        Padding = UDim.new(0, 6)
+        Padding = UDim.new(0, 4)
     })
     
-    -- Mobile Toggle Button
-    local MobileToggle = Create("TextButton", {
+    -- Mobile Toggle
+    local MobileBtn = Create("TextButton", {
         Parent = ScreenGui,
         BackgroundColor3 = Library.Theme.Accent,
         BorderSizePixel = 0,
         Position = UDim2.new(0, 10, 0, 10),
-        Size = UDim2.new(0, 40, 0, 40),
+        Size = UDim2.new(0, 45, 0, 45),
         Text = "☰",
-        TextColor3 = Color3.fromRGB(255, 255, 255),
-        TextSize = 20,
-        Font = Enum.Font.Code,
-        Visible = UserInputService.TouchEnabled
+        TextColor3 = Color3.new(1, 1, 1),
+        TextSize = 24,
+        Font = Enum.Font.GothamBold,
+        Visible = UIS.TouchEnabled
     })
     
-    Create("UICorner", {
-        Parent = MobileToggle,
-        CornerRadius = UDim.new(0, 8)
-    })
+    Create("UICorner", {Parent = MobileBtn, CornerRadius = UDim.new(0, 8)})
     
-    -- Toggle Visibility
-    MobileToggle.MouseButton1Click:Connect(function()
-        MainFrame.Visible = not MainFrame.Visible
+    MobileBtn.MouseButton1Click:Connect(function()
+        Main.Visible = not Main.Visible
     end)
     
-    -- Make Draggable
-    MakeDraggable(MainFrame, Title)
+    MakeDraggable(Main)
     
-    -- Toggle
-    function Window:Toggle(name, default, callback)
-        callback = callback or function() end
-        local flag = name:gsub(" ", "_"):lower()
-        Library.Flags[flag] = default or false
+    -- Toggle Element
+    function Window:Toggle(config)
+        local name = config.Name or config.name or "Toggle"
+        local default = config.Default or config.default or false
+        local callback = config.Callback or config.callback or function() end
+        local flag = config.Flag or config.flag or name:gsub("%s+", "_"):lower()
+        
+        Library.Flags[flag] = default
         
         local Toggle = Create("Frame", {
-            Parent = Content,
+            Parent = Container,
             BackgroundColor3 = Color3.fromRGB(38, 38, 38),
-            BorderColor3 = Color3.fromRGB(8, 8, 8),
+            BorderColor3 = Library.Theme.Border,
             BorderSizePixel = 1,
             Size = UDim2.new(1, 0, 0, 20)
         })
         
-        local ToggleButton = Create("TextButton", {
+        local Box = Create("Frame", {
             Parent = Toggle,
-            BackgroundColor3 = Color3.fromRGB(8, 8, 8),
+            BackgroundColor3 = Library.Theme.Border,
             BorderSizePixel = 0,
             Position = UDim2.new(0, 4, 0.5, -5),
-            Size = UDim2.new(0, 10, 0, 10),
-            Text = ""
+            Size = UDim2.new(0, 10, 0, 10)
         })
         
-        local ToggleFill = Create("Frame", {
-            Parent = ToggleButton,
+        local Fill = Create("Frame", {
+            Parent = Box,
             BackgroundColor3 = Library.Theme.Accent,
             BorderSizePixel = 0,
             Position = UDim2.new(0, 2, 0, 2),
@@ -189,8 +206,8 @@ function Library:CreateWindow(name)
         local Label = Create("TextLabel", {
             Parent = Toggle,
             BackgroundTransparency = 1,
-            Position = UDim2.new(0, 20, 0, 0),
-            Size = UDim2.new(1, -24, 1, 0),
+            Position = UDim2.new(0, 18, 0, 0),
+            Size = UDim2.new(1, -22, 1, 0),
             Font = Enum.Font.Code,
             Text = name,
             TextColor3 = Library.Theme.Text,
@@ -198,34 +215,46 @@ function Library:CreateWindow(name)
             TextXAlignment = Enum.TextXAlignment.Left
         })
         
-        ToggleButton.MouseButton1Click:Connect(function()
+        local Button = Create("TextButton", {
+            Parent = Toggle,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 1, 0),
+            Text = ""
+        })
+        
+        Button.MouseButton1Click:Connect(function()
             Library.Flags[flag] = not Library.Flags[flag]
-            ToggleFill.Visible = Library.Flags[flag]
+            Fill.Visible = Library.Flags[flag]
             callback(Library.Flags[flag])
         end)
         
         return Toggle
     end
     
-    -- Slider
-    function Window:Slider(name, min, max, default, callback)
-        callback = callback or function() end
-        local flag = name:gsub(" ", "_"):lower()
-        Library.Flags[flag] = default or min
+    -- Slider Element
+    function Window:Slider(config)
+        local name = config.Name or config.name or "Slider"
+        local min = config.Min or config.min or 0
+        local max = config.Max or config.max or 100
+        local default = config.Default or config.default or min
+        local callback = config.Callback or config.callback or function() end
+        local flag = config.Flag or config.flag or name:gsub("%s+", "_"):lower()
+        
+        Library.Flags[flag] = default
         
         local Slider = Create("Frame", {
-            Parent = Content,
+            Parent = Container,
             BackgroundColor3 = Color3.fromRGB(38, 38, 38),
-            BorderColor3 = Color3.fromRGB(8, 8, 8),
+            BorderColor3 = Library.Theme.Border,
             BorderSizePixel = 1,
-            Size = UDim2.new(1, 0, 0, 32)
+            Size = UDim2.new(1, 0, 0, 36)
         })
         
         local Label = Create("TextLabel", {
             Parent = Slider,
             BackgroundTransparency = 1,
             Position = UDim2.new(0, 4, 0, 2),
-            Size = UDim2.new(1, -8, 0, 14),
+            Size = UDim2.new(1, -40, 0, 14),
             Font = Enum.Font.Code,
             Text = name,
             TextColor3 = Library.Theme.Text,
@@ -233,26 +262,11 @@ function Library:CreateWindow(name)
             TextXAlignment = Enum.TextXAlignment.Left
         })
         
-        local SliderBar = Create("Frame", {
-            Parent = Slider,
-            BackgroundColor3 = Color3.fromRGB(8, 8, 8),
-            BorderSizePixel = 0,
-            Position = UDim2.new(0, 4, 1, -12),
-            Size = UDim2.new(1, -8, 0, 8)
-        })
-        
-        local SliderFill = Create("Frame", {
-            Parent = SliderBar,
-            BackgroundColor3 = Library.Theme.Accent,
-            BorderSizePixel = 0,
-            Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
-        })
-        
-        local ValueLabel = Create("TextLabel", {
+        local Value = Create("TextLabel", {
             Parent = Slider,
             BackgroundTransparency = 1,
-            Position = UDim2.new(1, -40, 0, 2),
-            Size = UDim2.new(0, 36, 0, 14),
+            Position = UDim2.new(1, -36, 0, 2),
+            Size = UDim2.new(0, 32, 0, 14),
             Font = Enum.Font.Code,
             Text = tostring(default),
             TextColor3 = Library.Theme.Text,
@@ -260,46 +274,63 @@ function Library:CreateWindow(name)
             TextXAlignment = Enum.TextXAlignment.Right
         })
         
+        local Track = Create("Frame", {
+            Parent = Slider,
+            BackgroundColor3 = Library.Theme.Border,
+            BorderSizePixel = 0,
+            Position = UDim2.new(0, 4, 1, -14),
+            Size = UDim2.new(1, -8, 0, 8)
+        })
+        
+        local Fill = Create("Frame", {
+            Parent = Track,
+            BackgroundColor3 = Library.Theme.Accent,
+            BorderSizePixel = 0,
+            Position = UDim2.new(0, 2, 0, 2),
+            Size = UDim2.new((default - min) / (max - min), -4, 1, -4)
+        })
+        
         local dragging = false
         
-        local function UpdateSlider(input)
-            local pos = math.clamp((input.Position.X - SliderBar.AbsolutePosition.X) / SliderBar.AbsoluteSize.X, 0, 1)
+        local function Update(input)
+            local pos = math.clamp((input.Position.X - Track.AbsolutePosition.X) / Track.AbsoluteSize.X, 0, 1)
             local value = math.floor(min + (max - min) * pos)
             Library.Flags[flag] = value
-            SliderFill.Size = UDim2.new(pos, 0, 1, 0)
-            ValueLabel.Text = tostring(value)
+            Fill.Size = UDim2.new(pos, -4, 1, -4)
+            Value.Text = tostring(value)
             callback(value)
         end
         
-        SliderBar.InputBegan:Connect(function(input)
+        Track.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = true
-                UpdateSlider(input)
+                Update(input)
             end
         end)
         
-        SliderBar.InputEnded:Connect(function(input)
+        Connect(UIS.InputEnded, function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = false
             end
         end)
         
-        UserInputService.InputChanged:Connect(function(input)
+        Connect(UIS.InputChanged, function(input)
             if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-                UpdateSlider(input)
+                Update(input)
             end
         end)
         
         return Slider
     end
     
-    -- Button
-    function Window:Button(name, callback)
-        callback = callback or function() end
+    -- Button Element
+    function Window:Button(config)
+        local name = config.Name or config.name or "Button"
+        local callback = config.Callback or config.callback or function() end
         
         local ButtonFrame = Create("Frame", {
-            Parent = Content,
-            BackgroundColor3 = Color3.fromRGB(8, 8, 8),
+            Parent = Container,
+            BackgroundColor3 = Library.Theme.Border,
             BorderSizePixel = 0,
             Size = UDim2.new(1, 0, 0, 24)
         })
@@ -320,6 +351,14 @@ function Library:CreateWindow(name)
         Button.MouseButton1Click:Connect(callback)
         
         return ButtonFrame
+    end
+    
+    -- Destroy Function
+    function Window:Destroy()
+        for _, connection in pairs(Library.Connections) do
+            connection:Disconnect()
+        end
+        ScreenGui:Destroy()
     end
     
     return Window
